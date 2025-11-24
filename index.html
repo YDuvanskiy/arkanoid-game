@@ -14,10 +14,35 @@
             align-items: center;
             min-height: 100vh;
             font-family: Arial, sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            overflow: hidden;
         }
         canvas {
             border: 2px solid #fff;
             background: #111;
+            touch-action: manipulation;
+            max-width: 95vw;
+            max-height: 70vh;
+        }
+        
+        .mobile-hint {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        @media (max-width: 600px) {
+            canvas {
+                width: 95vw;
+                height: auto;
+            }
         }
         .score {
             position: absolute;
@@ -32,6 +57,9 @@
 <body>
     <div class="score">Счет: <span id="score">0</span></div>
     <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <div class="mobile-hint" id="mobileHint" style="display: none;">
+        👆 Касайтесь левой/правой части экрана
+    </div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
@@ -96,19 +124,65 @@
             if (e.key === 'ArrowRight') rightPressed = false;
         });
 
-        // Управление касанием
-        let touchX = 0;
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            touchX = e.touches[0].clientX;
-        });
-
-        canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            const newTouchX = e.touches[0].clientX;
-            const deltaX = newTouchX - touchX;
-            paddle.x += deltaX * 0.5;
-            touchX = newTouchX;
+        // Определяем мобильное устройство
+        let isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        // Показываем подсказку для мобильных
+        if (isMobile) {
+            document.getElementById('mobileHint').style.display = 'block';
+        }
+        
+        // Мобильное управление - касания по сторонам экрана
+        if (isMobile) {
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const touchX = e.touches[0].clientX - rect.left;
+                const canvasCenter = rect.width / 2;
+                
+                if (touchX < canvasCenter) {
+                    leftPressed = true;
+                    rightPressed = false;
+                } else {
+                    rightPressed = true;
+                    leftPressed = false;
+                }
+            });
+            
+            canvas.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                leftPressed = false;
+                rightPressed = false;
+            });
+            
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const touchX = e.touches[0].clientX - rect.left;
+                const canvasCenter = rect.width / 2;
+                
+                if (touchX < canvasCenter) {
+                    leftPressed = true;
+                    rightPressed = false;
+                } else {
+                    rightPressed = true;
+                    leftPressed = false;
+                }
+            });
+        }
+        
+        // Управление мышью для десктопа (всегда доступно)
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isMobile) {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                paddle.x = (mouseX / rect.width) * canvas.width - paddle.width / 2;
+                
+                if (paddle.x < 0) paddle.x = 0;
+                if (paddle.x > canvas.width - paddle.width) {
+                    paddle.x = canvas.width - paddle.width;
+                }
+            }
         });
 
         // Функции отрисовки

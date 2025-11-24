@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Арканоид</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            border: 2px solid #fff;
+            background: #111;
+        }
+        .score {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="score">Счет: <span id="score">0</span></div>
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+
+        // Игровые переменные
+        let score = 0;
+        let gameRunning = true;
+
+        // Платформа
+        const paddle = {
+            x: canvas.width / 2 - 50,
+            y: canvas.height - 30,
+            width: 100,
+            height: 10,
+            speed: 8
+        };
+
+        // Мяч
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 8,
+            dx: 4,
+            dy: -4
+        };
+
+        // Блоки
+        const blocks = [];
+        const blockRows = 5;
+        const blockCols = 8;
+        const blockWidth = 45;
+        const blockHeight = 20;
+        const blockPadding = 5;
+
+        // Создание блоков
+        for (let row = 0; row < blockRows; row++) {
+            for (let col = 0; col < blockCols; col++) {
+                blocks.push({
+                    x: col * (blockWidth + blockPadding) + blockPadding,
+                    y: row * (blockHeight + blockPadding) + 50,
+                    width: blockWidth,
+                    height: blockHeight,
+                    destroyed: false,
+                    color: `hsl(${row * 60}, 70%, 50%)`
+                });
+            }
+        }
+
+        // Управление
+        let leftPressed = false;
+        let rightPressed = false;
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') leftPressed = true;
+            if (e.key === 'ArrowRight') rightPressed = true;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') leftPressed = false;
+            if (e.key === 'ArrowRight') rightPressed = false;
+        });
+
+        // Управление касанием
+        let touchX = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchX = e.touches[0].clientX;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const newTouchX = e.touches[0].clientX;
+            const deltaX = newTouchX - touchX;
+            paddle.x += deltaX * 0.5;
+            touchX = newTouchX;
+        });
+
+        // Функции отрисовки
+        function drawPaddle() {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+        }
+
+        function drawBall() {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        function drawBlocks() {
+            blocks.forEach(block => {
+                if (!block.destroyed) {
+                    ctx.fillStyle = block.color;
+                    ctx.fillRect(block.x, block.y, block.width, block.height);
+                }
+            });
+        }
+
+        // Обновление игры
+        function update() {
+            if (!gameRunning) return;
+
+            // Движение платформы
+            if (leftPressed && paddle.x > 0) {
+                paddle.x -= paddle.speed;
+            }
+            if (rightPressed && paddle.x < canvas.width - paddle.width) {
+                paddle.x += paddle.speed;
+            }
+
+            // Движение мяча
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Отскок от стен
+            if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+                ball.dx = -ball.dx;
+            }
+            if (ball.y - ball.radius < 0) {
+                ball.dy = -ball.dy;
+            }
+
+            // Проверка падения мяча
+            if (ball.y + ball.radius > canvas.height) {
+                gameOver();
+                return;
+            }
+
+            // Отскок от платформы
+            if (ball.y + ball.radius > paddle.y &&
+                ball.x > paddle.x &&
+                ball.x < paddle.x + paddle.width) {
+                ball.dy = -ball.dy;
+                // Изменение угла в зависимости от места удара
+                const hitPos = (ball.x - paddle.x) / paddle.width;
+                ball.dx = (hitPos - 0.5) * 8;
+            }
+
+            // Проверка столкновения с блоками
+            blocks.forEach(block => {
+                if (!block.destroyed &&
+                    ball.x > block.x &&
+                    ball.x < block.x + block.width &&
+                    ball.y > block.y &&
+                    ball.y < block.y + block.height) {
+                    
+                    block.destroyed = true;
+                    ball.dy = -ball.dy;
+                    score += 10;
+                    scoreElement.textContent = score;
+                }
+            });
+
+            // Проверка победы
+            if (blocks.every(block => block.destroyed)) {
+                victory();
+            }
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+            ctx.font = '30px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ИГРА ОКОНЧЕНА', canvas.width / 2, canvas.height / 2);
+            ctx.font = '20px Arial';
+            ctx.fillText(`Счет: ${score}`, canvas.width / 2, canvas.height / 2 + 40);
+        }
+
+        function victory() {
+            gameRunning = false;
+            ctx.fillStyle = 'rgba(0, 100, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+            ctx.font = '30px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ПОБЕДА!', canvas.width / 2, canvas.height / 2);
+            ctx.font = '20px Arial';
+            ctx.fillText(`Счет: ${score}`, canvas.width / 2, canvas.height / 2 + 40);
+        }
+
+        // Основной игровой цикл
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawBlocks();
+            drawPaddle();
+            drawBall();
+            update();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Запуск игры
+        gameLoop();
+    </script>
+</body>
+</html>
